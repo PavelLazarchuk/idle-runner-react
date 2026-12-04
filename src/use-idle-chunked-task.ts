@@ -86,7 +86,7 @@ export function useIdleChunkedTask<P = unknown>(
 
         runner
             .pushChunked(bridge(), { signal: controller.signal, timeout, priority, key })
-            .catch(error => reportTaskError(error, onErrorRef.current));
+            .catch(error => reportTaskError(error, onErrorRef.current, 'useIdleChunkedTask'));
 
         return () => controller.abort();
         // eslint-disable-next-line react-hooks/exhaustive-deps

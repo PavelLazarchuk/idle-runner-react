@@ -155,4 +155,34 @@ describe('useIdleTask', () => {
         expect(order).toEqual(['second']);
         expect(onError).not.toHaveBeenCalled();
     });
+
+    it('rethrows a failure without onError, naming the hook and keeping the original as cause', async () => {
+        const seen: unknown[] = [];
+        const onUncaught = (error: unknown) => seen.push(error);
+        process.on('uncaughtException', onUncaught);
+
+        try {
+            const { runner, scheduler } = createTestRunner();
+            const failure = new Error('boom');
+
+            renderHook(
+                () =>
+                    useIdleTask(() => {
+                        throw failure;
+                    }, []),
+                { wrapper: withRunner(runner) }
+            );
+
+            await runSlice(scheduler);
+            await new Promise(resolve => setTimeout(resolve, 0));
+
+            expect(seen).toHaveLength(1);
+            expect((seen[0] as Error).message).toBe(
+                'idle-runner/react: useIdleTask task failed and no onError was given: Error: boom'
+            );
+            expect((seen[0] as { cause?: unknown }).cause).toBe(failure);
+        } finally {
+            process.off('uncaughtException', onUncaught);
+        }
+    });
 });

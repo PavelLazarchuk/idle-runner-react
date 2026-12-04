@@ -53,7 +53,7 @@ export function useIdleEffect(
                 },
                 { signal: controller.signal, timeout, priority, key }
             )
-            .catch(error => reportTaskError(error, onErrorRef.current));
+            .catch(error => reportTaskError(error, onErrorRef.current, 'useIdleEffect'));
 
         return () => {
             controller.abort();

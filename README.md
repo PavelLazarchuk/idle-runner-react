@@ -102,16 +102,16 @@ Computes a value off the critical path and reports it as state:
 const { status, value, error, refresh } = useIdleValue(() => buildIndex(items), [items]);
 ```
 
-| `status`    | meaning                                      |
-| ----------- | -------------------------------------------- |
-| `'pending'` | queued or running; `value` is `undefined`    |
-| `'success'` | `value` holds the result                     |
-| `'error'`   | `compute` threw; `error` holds what it threw |
-| `'idle'`    | `enabled: false` — nothing was queued        |
+| `status`    | meaning                                                                                |
+| ----------- | -------------------------------------------------------------------------------------- |
+| `'pending'` | queued or running; `value` is `undefined`, or the last result with `keepPreviousValue` |
+| `'success'` | `value` holds the result                                                               |
+| `'error'`   | `compute` threw; `error` holds what it threw                                           |
+| `'idle'`    | `enabled: false` — nothing was queued                                                  |
 
-A deps change goes back to `pending` in the same render — the previous value is never painted next to the new deps — and abandons the in-flight computation: the result of a superseded run is never written to state. `refresh()` recomputes without a deps change and keeps a stable identity across renders.
+A deps change goes back to `pending` in the same render — unless `keepPreviousValue` is set, the previous value is never painted next to the new deps — and abandons the in-flight computation: the result of a superseded run is never written to state. `refresh()` recomputes without a deps change and keeps a stable identity across renders.
 
-Options: `runner`, `timeout`, `enabled`, `priority`, `key` (as above).
+Options: `runner`, `timeout`, `enabled`, `priority`, `key` (as above), and `keepPreviousValue`. With `keepPreviousValue: true` the last successful `value` stays in place while the next one is computed — `status` still says `'pending'` — so a search box filtering a list does not flash an empty result on every keystroke. A failure is never carried over: after `'error'` the next run starts from `undefined`.
 
 ### `useIdleImport(load, options?)`
 
@@ -250,7 +250,7 @@ Resolution order is: the per-hook `runner` option → the nearest provider that 
 useIdleTask(() => JSON.parse(maybeInvalid), [maybeInvalid], { onError: reportToSentry });
 ```
 
-Without `onError`, a failure is rethrown out of band rather than swallowed into a queue nobody is watching — it surfaces as an uncaught error, the way a throw from an effect would. Aborts are never reported: unmounting during a queued task is a requested outcome, not an error.
+Without `onError`, a failure is rethrown out of band rather than swallowed into a queue nobody is watching — it surfaces as an uncaught error, the way a throw from an effect would. The error that surfaces names the hook (`idle-runner/react: useIdleTask task failed and no onError was given: TypeError: …`) and carries what the task threw as its `cause`, so an error tracker shows both where it came from and the original stack. Aborts are never reported: unmounting during a queued task is a requested outcome, not an error.
 
 `useIdleValue` puts failures in `status: 'error'`; `useIdleCallback` rejects the promise it returns.
 

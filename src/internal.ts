@@ -24,9 +24,18 @@ export function useLatest<T>(value: T): { readonly current: T } {
     return ref;
 }
 
+function describeError(error: unknown): string {
+    try {
+        return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    } catch {
+        return Object.prototype.toString.call(error);
+    }
+}
+
 export function reportTaskError(
     error: unknown,
-    onError: ((error: unknown) => void) | undefined
+    onError: ((error: unknown) => void) | undefined,
+    hook: string
 ): void {
     if (isAbortError(error)) return;
 
@@ -36,7 +45,14 @@ export function reportTaskError(
         return;
     }
 
+    const detail = describeError(error);
+    const wrapped = new Error(
+        `idle-runner/react: ${hook} task failed and no onError was given: ${detail}`
+    ) as Error & { cause?: unknown };
+
+    wrapped.cause = error;
+
     queueMicrotask(() => {
-        throw error;
+        throw wrapped;
     });
 }

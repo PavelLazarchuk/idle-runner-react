@@ -37,7 +37,7 @@ export function useIdleTask(
         const controller = new AbortController();
         runner
             .push(() => taskRef.current(), { signal: controller.signal, timeout, priority, key })
-            .catch(error => reportTaskError(error, onErrorRef.current));
+            .catch(error => reportTaskError(error, onErrorRef.current, 'useIdleTask'));
 
         return () => controller.abort();
         // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -159,4 +159,47 @@ describe('useIdleValue', () => {
         expect(second.current).toMatchObject({ status: 'success', value: 'second' });
         expect(first.current.status).toBe('pending');
     });
+
+    it('keeps the last value while recomputing when keepPreviousValue is set', async () => {
+        const { runner, scheduler } = createTestRunner();
+        const { result, rerender } = renderHook(
+            ({ id }: { id: number }) =>
+                useIdleValue(() => id * 10, [id], { keepPreviousValue: true }),
+            { wrapper: withRunner(runner), initialProps: { id: 1 } }
+        );
+
+        expect(result.current).toMatchObject({ status: 'pending', value: undefined });
+        await runSlice(scheduler);
+
+        rerender({ id: 2 });
+        expect(result.current).toMatchObject({ status: 'pending', value: 10 });
+
+        rerender({ id: 3 });
+        expect(result.current).toMatchObject({ status: 'pending', value: 10 });
+
+        await runSlice(scheduler);
+        expect(result.current).toMatchObject({ status: 'success', value: 30 });
+    });
+
+    it('does not carry a value out of an error', async () => {
+        const { runner, scheduler } = createTestRunner();
+        const { result, rerender } = renderHook(
+            ({ fail }: { fail: boolean }) =>
+                useIdleValue(
+                    () => {
+                        if (fail) throw new Error('boom');
+                        return 1;
+                    },
+                    [fail],
+                    { keepPreviousValue: true }
+                ),
+            { wrapper: withRunner(runner), initialProps: { fail: true } }
+        );
+
+        await runSlice(scheduler);
+        expect(result.current.status).toBe('error');
+
+        rerender({ fail: false });
+        expect(result.current).toMatchObject({ status: 'pending', value: undefined });
+    });
 });
